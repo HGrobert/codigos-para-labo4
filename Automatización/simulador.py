@@ -17,7 +17,9 @@ mock_rm.list_resources.return_value = (
     'USB0::0x0699::0x0346::C034165::INSTR',  # Emulará el Tektronix AFG
     'USB0::0x0957::0x17A6::MY51360211::INSTR', # Emulará el Osciloscopio Agilent
     'GPIB0::8::INSTR',                       # Emulará el Lock-in SR830
-    'ASRL3::INSTR'                           # Emulará un equipo que no responde
+    'ASRL3::INSTR',                      # Emulará un equipo que no responde
+    'GPIB0::22::INSTR',                     # Emulará un equipo en el puerto GPIB 22
+    'GPIB0::23::INSTR'                      # Emulará un equipo en el puerto GPIB 23
 )
 
 def simular_open_resource(res_name):

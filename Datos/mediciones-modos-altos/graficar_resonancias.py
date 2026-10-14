@@ -127,11 +127,13 @@ def ajustar_sistema_piezo(archivos, p0, bounds_physical, R_r=10e3, plotear=True)
     R_fit, L_fit, C_fit, C2_fit, Cr_fit = p_joint
     
     cov_log = None
+    cov_physical = None
     try:
         J = result_joint.jac
         cov_log = np.linalg.inv(J.T @ J)
-        errors_log = np.sqrt(np.diag(cov_log))
-        err_physical = np.abs(p_joint * np.log(10) * errors_log)
+        transformacion_fisica = np.diag(p_joint * np.log(10))
+        cov_physical = transformacion_fisica @ cov_log @ transformacion_fisica
+        err_physical = np.sqrt(np.diag(cov_physical))
     except:
         err_physical = np.full_like(p_joint, np.inf)
 
@@ -157,7 +159,7 @@ def ajustar_sistema_piezo(archivos, p0, bounds_physical, R_r=10e3, plotear=True)
     print("Ajuste exitoso. Parámetros obtenidos:")
     print("  R  = " + format_with_error(R_fit, err_R, "Ω"))
     print("  L  = " + format_with_error(L_fit, err_L, "H"))
-    print("  C  = " + format_with_error(C_fit * 1e12, err_C * 1e15, "fF"))
+    print("  C  = " + format_with_error(C_fit * 1e12, err_C * 1e12, "pF"))
     print("  C2 = " + format_with_error(C2_fit * 1e12, err_C2 * 1e12, "pF"))
     print("  Cr = " + format_with_error(Cr_fit * 1e12, err_Cr * 1e12, "pF"))
     print("  Factor de calidad Q = " + format_with_error(Q, err_Q))
@@ -209,6 +211,8 @@ def ajustar_sistema_piezo(archivos, p0, bounds_physical, R_r=10e3, plotear=True)
         'err_f0': err_f0,
         'f_anti': f_anti,
         'err_f_anti': err_f_anti,
+        'covariance_log10': cov_log,
+        'covariance_physical': cov_physical,
         'frecuencia': frec,
         'transferencia': transf,
         'fase_deg': fase_deg,
@@ -246,7 +250,7 @@ def graficar_modos(resultados_modos, xlims=None):
         # Gráficas de datos y ajustes
         transferencia_datos = ax.errorbar(
             frecuencia_khz, resultados['transferencia'],
-            yerr=resultados['transferencia_error'], fmt='o', color='tab:red', facecolor= None,
+            yerr=resultados['transferencia_error'], fmt='o', color='tab:purple', facecolor= None,
             ecolor='tab:red', markersize=2.5, elinewidth=0.6, capsize=1,
             errorevery=barras_transferencia, alpha=0.8,
             label='Datos Transferencia'
@@ -320,11 +324,11 @@ def graficar_modos(resultados_modos, xlims=None):
         
         # Etiquetas de ejes en negrita
         ax.set_xlabel('Frecuencia [kHz]', fontsize=13, fontweight='bold')
-        ax.set_ylabel('Transferencia', color='tab:blue', fontsize=13, fontweight='bold')
+        ax.set_ylabel('Transferencia', color='tab:purple', fontsize=13, fontweight='bold')
         ax_fase.set_ylabel('Fase [°]', color='tab:orange', fontsize=13, fontweight='bold')
         
         # Formato de números de los ejes Y (tamaño y negrita)
-        ax.tick_params(axis='y', labelcolor='tab:blue', labelsize=11)
+        ax.tick_params(axis='y', labelcolor='tab:purple', labelsize=11)
         ax_fase.tick_params(axis='y', labelcolor='tab:orange', labelsize=11)
         ax.tick_params(axis='x', labelsize=11)
         for eje in (ax, ax_fase):
@@ -375,6 +379,7 @@ def graficar_plano_complejo(resultados_modos):
     normalizacion = plt.Normalize(vmin=frecuencia_min, vmax=frecuencia_max)
 
     fig, ax = plt.subplots(figsize=(8, 8))
+    datos_etiquetados = False
     for i, resultado in enumerate(resultados_modos):
         if resultado is None:
             continue
@@ -400,6 +405,17 @@ def graficar_plano_complejo(resultados_modos):
             s=5, label=f'Modo {2*i +1}'
         )
 
+        H_medida = resultado['transferencia'] * np.exp(
+            1j * np.deg2rad(resultado['fase_deg'])
+        )
+        mascara_medida = np.isfinite(H_medida.real) & np.isfinite(H_medida.imag)
+        ax.scatter(
+            H_medida.real[mascara_medida], H_medida.imag[mascara_medida],
+            marker='x', color='0.55', s=28, linewidths=1.2, zorder=10,
+            label='Datos medidos' if not datos_etiquetados else '_nolegend_'
+        )
+        datos_etiquetados = True
+
     barra_color = fig.colorbar(
         plt.cm.ScalarMappable(norm=normalizacion, cmap='viridis'), ax=ax
     )
@@ -416,7 +432,18 @@ def graficar_plano_complejo(resultados_modos):
     plt.setp(ax.get_xticklabels() + ax.get_yticklabels(), fontweight='bold')
     ax.grid(True, linestyle='--', alpha=0.5)
     ax.axis('equal')
-    ax.legend(prop={'size': 14, 'weight': 'bold'})
+    handles, labels = ax.get_legend_handles_labels()
+    handles_por_etiqueta = dict(zip(labels, handles))
+    orden_leyenda = ['Datos medidos', 'Modo 1', 'Modo 3', 'Modo 5', 'Modo 7']
+    etiquetas_leyenda = [
+        etiqueta for etiqueta in orden_leyenda
+        if etiqueta in handles_por_etiqueta
+    ]
+    ax.legend(
+        [handles_por_etiqueta[etiqueta] for etiqueta in etiquetas_leyenda],
+        etiquetas_leyenda, loc='upper right',
+        prop={'size': 14, 'weight': 'bold'}
+    )
     fig.tight_layout()
     fig.savefig('plano-complejo.png', dpi=400, bbox_inches='tight')
     plt.close(fig)

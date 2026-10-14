@@ -465,6 +465,7 @@ ax_phase_derecha.grid(False)
 
 ax_phase.set_xticks(frecuencias_marcadas, labels=etiquetas_frecuencia)
 ax_phase.tick_params(axis='x', labelbottom=True)
+plt.setp(ax_mag.get_xticklabels(), visible=False)
 ax_phase.set_xlabel('Frecuencia (kHz)', fontsize=14, fontweight='bold')
 for axis in (ax_mag, ax_phase, ax_phase_derecha):
     axis.minorticks_on()

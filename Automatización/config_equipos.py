@@ -1,8 +1,9 @@
-# Archivo autogenerado con las direcciones de los equipos
-# Importa estas variables en tu script principal
+# Archivo autogenerado de hardware
 
-import pyvisa as visa
-rm = visa.ResourceManager()
+from clases_lab import MultimetroB2900A, FuenteAlimentacion
 
-osci = 'USB0::0x0699::0x0363::C065092::INSTR'
-fungen = 'USB0::0x0699::0x0346::C036492::INSTR'
+fungen_addr = 'USB0::0x0699::0x0346::C034165::INSTR'
+osci = TDS1002B('USB0::0x0957::0x17A6::MY51360211::INSTR')
+fuente = FuenteAlimentacion('GPIB0::8::INSTR')
+mult_1 = MultimetroB2900A('GPIB0::22::INSTR')
+mult_2 = MultimetroB2900A('GPIB0::23::INSTR')

@@ -118,4 +118,78 @@ class TDS1002B:
         self._osci.write("DAT:SOU CH{0}".format(1))
         v2 = float(self._osci.query('MEASU:MEAS2:VAL?'))
         return v2/v1
-        
+
+
+class MultimetroB2900A:
+    def __init__(self, name):
+        """
+        Inicializa la clase abriendo el recurso PyVISA a partir del string de dirección.
+        """
+        self.instrument = visa.ResourceManager().open_resource(name)
+        self._load_tc_data()
+
+    def _load_tc_data(self):
+        # Carga el archivo CSV en memoria una sola vez
+        data = np.loadtxt('termocupla_k_mv2T.csv', delimiter=',')
+        self.temperature_vals = data[:, 0]  # K
+        self.voltage_vals = data[:, 1]      # mV
+
+    def tc_k_volt2temp_interp(self, mv_val):
+        """Interpola el voltaje a temperatura usando las matrices en memoria."""
+        return np.interp(mv_val, self.voltage_vals, self.temperature_vals)
+
+    def obtener_temperatura_k(self, num_muestras=3):
+        """
+        Toma N mediciones secuenciales, las promedia y devuelve la temperatura en Kelvin.
+        """
+        suma_mv = 0.0
+
+        for _ in range(num_muestras):
+            # Lectura del instrumento en V, conversión a mV
+            voltaje_v = float(self.instrument.query('MEAS:VOLT:DC?'))
+            suma_mv += voltaje_v * 1000.0
+
+        promedio_mv = suma_mv / num_muestras
+        return self.tc_k_volt2temp_interp(promedio_mv)
+
+class FuenteAlimentacion:
+    def __init__(self, name):
+        """
+        Inicializa la clase abriendo el recurso PyVISA a partir del string de dirección.
+        """
+        self.instrument = visa.ResourceManager().open_resource(name)
+        # Limpia registros de error internos del instrumento al inicio
+        self.instrument.write('*CLS') 
+
+    def configurar_salida(self, voltaje_v, limite_corriente_a):
+        """Ajusta el nivel de voltaje de salida y la protección/límite de corriente."""
+        self.instrument.write(f'VOLTage {voltaje_v}')
+        self.instrument.write(f'CURRent {limite_corriente_a}')
+
+    def activar_salida(self, estado: bool):
+        """Enciende o apaga la etapa de potencia de la fuente."""
+        if estado:
+            self.instrument.write('OUTPut ON')
+        else:
+            self.instrument.write('OUTPut OFF')
+
+    def medir_parametros(self, num_muestras=5):
+        """
+        Toma N mediciones secuenciales, las promedia para mitigar la fluctuación 
+        de los últimos decimales, y retorna Voltaje, Corriente y Potencia.
+        """
+        suma_v = 0.0
+        suma_i = 0.0
+
+        for _ in range(num_muestras):
+            v_val = float(self.instrument.query('MEASure:VOLTage?'))
+            i_val = float(self.instrument.query('MEASure:CURRent?'))
+            
+            suma_v += v_val
+            suma_i += i_val
+
+        promedio_v = suma_v / num_muestras
+        promedio_i = suma_i / num_muestras
+        potencia_w = promedio_v * promedio_i
+
+        return promedio_v, promedio_i, potencia_w
